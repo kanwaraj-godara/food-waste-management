@@ -20,10 +20,13 @@ A Python-based Food Waste Management System that helps manage food donations and
 
 ⚙️ Features
 
-- Add food items
-- View available food
-- Manage food donations
-
+- Donate food
+- Find food by location
+- Claim food
+- Time base freshness filter
+- Basic quality screening ( storage, covering, visible spoilage )
+- data saved in a JSON file
+  
 ▶️ How to Run
 
 1. Install Python
