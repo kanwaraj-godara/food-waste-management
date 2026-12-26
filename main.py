@@ -1,7 +1,9 @@
 import json
 import os
+import time
 
 FILE_NAME = "food_data.json"
+MAX_HOURS = 4  # demo limit
 
 
 def load_food():
@@ -15,6 +17,21 @@ def save_food(food_list):
     with open(FILE_NAME, "w", encoding="utf-8") as file:
         json.dump(food_list, file, ensure_ascii=False, indent=4)
 
+
+def is_fresh(item):
+    # purani entries me "cooked_at" nahi hai, isliye wo fresh nahi maani jayengi
+    return time.time() - item.get("cooked_at", 0) <= MAX_HOURS * 3600
+
+def quality_check(hours):
+    frige = input("Kya khana fridge me rakha gaya tha? (yes/no): ").strip().lower()
+    covered = input("Kya khana dhak kar rakha gaya tha? (yes/no): ").strip().lower()
+    bad = input("Kya khana kharab lag raha tha? (yes/no): ").strip().lower()
+
+    if bad != "no" or covered != "yes":
+        return False
+    if frige != "yes" and hours > 2:
+        return False
+    return True
 
 def donate_food(food_list):
     donor = input("Your name: ")
@@ -35,18 +52,35 @@ def donate_food(food_list):
             print("Please enter a valid number.")
 
     location = input("Pickup location: ")
-    cooked = input("Khana kab bana (time): ")
+
+    while True:
+        try:
+            hours = float(input("Khana kitne ghante pehle bana tha? "))
+            if hours >= 0:
+                break
+        except ValueError:
+            pass
+        print("Please enter a valid number.")
+
+    if hours > MAX_HOURS:
+        print("Sorry, ye khana donate karne ke liye purana hai.")
+        return
+
+    if not quality_check(hours):
+        print("Sorry, ye khana donate karne ke liye quality se match nahi karta.")
+        return
 
     food_list.append({"donor": donor, "phone": phone, "food": food,
                       "quantity": quantity, "location": location,
-                      "cooked": cooked})
+                      "cooked_at": time.time() - hours * 3600})
     save_food(food_list)
     print("Thank you for donating food!")
 
 
 def find_food(food_list):
     search = input("Enter location (Enter for all): ").strip().lower()
-    found = [item for item in food_list if search in item["location"].lower()]
+    found = [item for item in food_list
+             if is_fresh(item) and search in item["location"].lower()]
     if not found:
         print("No food available.")
 
@@ -55,21 +89,26 @@ def find_food(food_list):
         print("Food:", item["food"])
         print("For people:", item["quantity"])
         print("Location:", item["location"])
-        print("Cooked at:", item["cooked"])
+        print("Cooked:", round((time.time() - item["cooked_at"]) / 3600, 1), "hours ago")
         print("Donor:", item["donor"], "-", item["phone"])
 
 
 def claim_food(food_list):
-    if not food_list:
+    available = [item for item in food_list if is_fresh(item)]
+    if not available:
         print("Abhi koi food available nahi hai.")
         return
 
-    for number, item in enumerate(food_list, start=1):
+    for number, item in enumerate(available, start=1):
         print(number, item["food"], "-", item["quantity"], "people -", item["location"])
 
     pick = input("Enter the number of the food you want to claim: ")
-    if pick.isdecimal() and 1 <= int(pick) <= len(food_list):
-        item = food_list.pop(int(pick) - 1)
+    if pick.isdecimal() and 1 <= int(pick) <= len(available):
+        item = available[int(pick) - 1]
+        if not is_fresh(item):
+            print("Sorry, ye khana ab purana ho gaya hai.")
+            return
+        food_list.remove(item)
         save_food(food_list)
         print(f"You have claimed {item['food']} from {item['donor']} - {item['phone']}")
     else:
